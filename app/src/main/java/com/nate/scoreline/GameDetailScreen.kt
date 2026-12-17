@@ -207,6 +207,7 @@ private fun GameHeader(
     ) {
         HeaderTeam(g.away, g.league, fav, Modifier.weight(1f)) { onTeam(g.away) }
         Column(Modifier.weight(1.2f), horizontalAlignment = Alignment.CenterHorizontally) {
+            if (g.note.isNotBlank()) BowlTitle(g.note)
             if (g.state != "pre") {
                 Text("${g.away.score}  -  ${g.home.score}", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
             }

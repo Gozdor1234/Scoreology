@@ -432,6 +432,17 @@ fun GameCard(g: Game, favorite: Boolean, odds: GameOdds? = null, showDate: Boole
         glow = CardGlow(teamColor(g.away.color, g.away.altColor, darkUi), teamColor(g.home.color, g.home.altColor, darkUi)),
     ) {
         Column(Modifier.padding(12.dp)) {
+            if (g.note.isNotBlank()) {
+                Text(
+                    g.note,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.primary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(bottom = 6.dp),
+                )
+            }
             TeamLine(g.away, g, hasBall = g.isLive && g.possessionTeamId == g.away.id)
             TeamLine(g.home, g, hasBall = g.isLive && g.possessionTeamId == g.home.id)
             BoxWithConstraints(Modifier.fillMaxWidth()) {

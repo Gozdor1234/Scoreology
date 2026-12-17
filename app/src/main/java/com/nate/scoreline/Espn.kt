@@ -72,6 +72,8 @@ data class Game(
     val odds: GameOdds? = null,
     /** Game-time forecast from ESPN, when posted. */
     val weather: GameWeather? = null,
+    /** ESPN's event label, e.g. a bowl name ("Myrtle Beach Bowl"); blank for ordinary games. */
+    val note: String = "",
     val venue: GameVenue? = null,
 ) {
     val isLive get() = state == "in"
@@ -236,6 +238,8 @@ object Espn {
                 ?: situation?.str("downDistanceText") ?: "",
             broadcast = broadcast,
             odds = comp.arr("odds").objects().firstNotNullOfOrNull { OddsParse.espn(it, away.abbr, home.abbr) },
+            // Scoreboard: competitions[0].notes[].headline; game summary header: gameNote.
+            note = comp.arr("notes").objects().firstNotNullOfOrNull { it.str("headline").ifBlank { null } } ?: ev.str("gameNote"),
             weather = WeatherData.parseEspn(ev.obj("weather") ?: comp.obj("weather")),
             venue = comp.obj("venue")?.let { v ->
                 val a = v.obj("address")
