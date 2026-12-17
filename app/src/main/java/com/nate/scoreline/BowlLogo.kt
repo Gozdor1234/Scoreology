@@ -25,9 +25,17 @@ import java.util.concurrent.ConcurrentHashMap
 object BowlLogos {
     private val cache = ConcurrentHashMap<String, String>()
 
-    /** The bowl to look up: "CFP Quarterfinal at the Rose Bowl Presented by X" -> "Rose Bowl". */
+    private const val CFP_ARTICLE = "College Football Playoff"
+
+    private fun isCfp(note: String) =
+        note.contains(CFP_ARTICLE, ignoreCase = true) || note.startsWith("CFP ", ignoreCase = true)
+
+    /**
+     * The bowl to look up: "CFP Quarterfinal at the Rose Bowl Presented by X" -> "Rose Bowl".
+     * Playoff games with no bowl ("College Football Playoff First Round Game") use the CFP logo.
+     */
     fun searchName(note: String): String? {
-        if (!note.contains("Bowl", ignoreCase = true)) return null
+        if (!note.contains("Bowl", ignoreCase = true)) return if (isCfp(note)) CFP_ARTICLE else null
         return note.substringAfter(" at the ", note).substringBefore(" Presented by").substringBefore(" presented by").trim()
     }
 
@@ -35,9 +43,11 @@ object BowlLogos {
         val q = searchName(note) ?: return null
         cache[q]?.let { return it.ifEmpty { null } }
         val found = runCatching {
+            // The CFP article's lead image is the CFP logo, so look it up by exact title; bowls by search.
+            val pick = if (q == CFP_ARTICLE) "&titles=" else "&generator=search&gsrlimit=1&gsrsearch="
             val root = Net.getJson(
-                "https://en.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&generator=search" +
-                    "&gsrlimit=1&prop=pageimages&piprop=thumbnail&pithumbsize=240&pilicense=any&gsrsearch=" +
+                "https://en.wikipedia.org/w/api.php?action=query&format=json&formatversion=2" +
+                    "&prop=pageimages&piprop=thumbnail&pithumbsize=240&pilicense=any" + pick +
                     URLEncoder.encode(q, "UTF-8"),
             )
             root.obj("query")?.arr("pages").objects().firstOrNull()?.obj("thumbnail")?.str("source").orEmpty()
