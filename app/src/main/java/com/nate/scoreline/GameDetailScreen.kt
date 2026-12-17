@@ -99,6 +99,8 @@ fun GameDetailScreen(league: League, eventId: String, onBack: () -> Unit, open: 
         Box(Modifier.padding(pad)) {
             LoadableContent(polled) { d ->
                 val g = d.game
+                val awayHex = g?.let { it.away.color.ifEmpty { d.teamColors[it.away.id].orEmpty() } }.orEmpty()
+                val homeHex = g?.let { it.home.color.ifEmpty { d.teamColors[it.home.id].orEmpty() } }.orEmpty()
                 LazyColumn {
                     if (g != null) {
                         item {
@@ -124,13 +126,17 @@ fun GameDetailScreen(league: League, eventId: String, onBack: () -> Unit, open: 
                         )
                     }
                     when (section) {
-                        0 -> if (d.teamStats.isEmpty()) {
-                            item { EmptyNote("Team stats appear once the game starts.") }
-                        } else {
-                            item {
-                                StatRow(g?.away?.abbr ?: "Away", "", g?.home?.abbr ?: "Home", bold = true)
+                        0 -> {
+                            if (d.teamStats.isEmpty()) {
+                                item { EmptyNote("Team stats appear once the game starts.") }
+                            } else {
+                                item {
+                                    StatRow(g?.away?.abbr ?: "Away", "", g?.home?.abbr ?: "Home", bold = true)
+                                }
+                                items(d.teamStats) { s -> StatRow(s.away, s.label, s.home) }
                             }
-                            items(d.teamStats) { s -> StatRow(s.away, s.label, s.home) }
+                            // Live football: the field at the bottom of the main tab.
+                            if (g != null && d.field != null) item { FieldCard(g, d.field, awayHex, homeHex, Modifier.padding(top = 8.dp)) }
                         }
 
                         1 -> {
@@ -158,6 +164,8 @@ fun GameDetailScreen(league: League, eventId: String, onBack: () -> Unit, open: 
                         else -> if (d.drives.isEmpty()) {
                             item { EmptyNote("Play-by-play appears once the game starts.") }
                         } else {
+                            // Live football: the field above the newest drive.
+                            if (g != null && d.field != null) item { FieldCard(g, d.field, awayHex, homeHex) }
                             d.drives.forEach { dr ->
                                 item {
                                     DriveHeader(dr, collapsed = dr.id in collapsed) {

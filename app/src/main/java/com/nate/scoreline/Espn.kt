@@ -151,6 +151,8 @@ data class GameDetail(
     val drives: List<Drive> = emptyList(),
     /** Team colors from the box score (teamId -> hex), used when the header lacks them. */
     val teamColors: Map<String, String> = emptyMap(),
+    /** Ball spot for the field graphic; live football only. */
+    val field: FieldSpot? = null,
 )
 
 data class StandingRow(val teamId: String, val name: String, val abbr: String, val logo: String, val cols: List<String>)
@@ -357,7 +359,7 @@ object Espn {
             )
         }
         val drives = if (league == League.NHL) hockeyPeriods(hockeyPlays, abbrById) else parseDrives(root)
-        return GameDetail(game, teamStats, players, scoring, drives, teamColors = teamColors)
+        return GameDetail(game, teamStats, players, scoring, drives, teamColors = teamColors, field = FieldParse.parse(root, game))
     }
 
     /**
