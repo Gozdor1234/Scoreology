@@ -111,6 +111,7 @@ fun GameDetailScreen(league: League, eventId: String, onBack: () -> Unit, open: 
                                 odds = if (!fav.showOdds || g.state != "pre") null
                                 else fdP?.state?.data?.let { OddsParse.match(it.events, g)?.odds } ?: g.odds,
                                 onTeam = { t -> open(Route.Team(league, t.id)) },
+                                secondHalfBall = secondHalfReceiver(g, d.drives),
                             )
                         }
                         if (g.away.linescores.isNotEmpty() || g.home.linescores.isNotEmpty()) item { Linescore(g) }
@@ -204,6 +205,7 @@ private fun GameHeader(
     homeColorHex: String,
     odds: GameOdds?,
     onTeam: (TeamSide) -> Unit,
+    secondHalfBall: TeamSide? = null,
 ) {
     val darkUi = ColorMath.isDark(MaterialTheme.colorScheme.background.toArgb())
     val awayColor = teamColor(awayColorHex, g.away.altColor, darkUi)
@@ -231,6 +233,14 @@ private fun GameHeader(
                     style = MaterialTheme.typography.labelLarge,
                     color = LocalContentColor.current,
                     leadingDot = false,
+                )
+            }
+            if (secondHalfBall != null) {
+                Text(
+                    if (secondHalfBall === g.away) "< Possession" else "Possession >",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(top = 4.dp),
                 )
             }
             if (g.isLive && g.downDistance.isNotBlank()) {
@@ -458,5 +468,19 @@ private fun PlayRow(p: Play, g: Game?) {
             }
         }
         HorizontalDivider()
+    }
+}
+
+/**
+ * At halftime, the team that gets the ball to start the second half: the team that did not
+ * receive the opening kickoff (the first drive of the game). Null outside halftime or when unknown.
+ */
+private fun secondHalfReceiver(g: Game, drives: List<Drive>): TeamSide? {
+    if (!g.league.isFootball || !g.isLive || !g.detail.contains("Halftime", ignoreCase = true)) return null
+    val opening = drives.lastOrNull()?.team ?: return null // drives are newest first
+    return when (opening) {
+        g.away.abbr -> g.home
+        g.home.abbr -> g.away
+        else -> null
     }
 }
