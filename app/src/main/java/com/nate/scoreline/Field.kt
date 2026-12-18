@@ -77,12 +77,21 @@ object FieldParse {
         }
     }
 
+    /** "SF 49", "50", "LAC 30" from a spot measured from the away goal line. */
+    fun spotName(ball: Int, awayAbbr: String, homeAbbr: String) = when {
+        ball == 50 -> "50"
+        ball < 50 -> "$awayAbbr $ball"
+        else -> "$homeAbbr ${100 - ball}"
+    }
+
     /**
      * The next snap. Reads the newest play's end state in the current drive of the game summary
      * (drives.current, else the last previous drive), plus that drive's summary line.
      */
     fun parse(root: JSONObject, game: Game?): FieldSpot? {
         if (game == null || !game.league.isFootball || !game.isLive) return null
+        // No next snap at halftime; the second half starts with a kickoff.
+        if (game.detail.contains("Halftime", ignoreCase = true)) return null
         val drives = root.obj("drives") ?: return null
         val drive = drives.obj("current") ?: drives.arr("previous").objects().lastOrNull() ?: return null
         val plays = drive.arr("plays").objects()
@@ -92,16 +101,20 @@ object FieldParse {
             ?: drive.obj("team")?.str("id")?.ifEmpty { null }
             ?: return null
         val awayHasBall = offenseId == game.away.id
-        val spotText = src.str("possessionText").ifEmpty { src.str("text") }
         val yte = if (src.has("yardsToEndzone") && !src.isNull("yardsToEndzone")) src.optInt("yardsToEndzone", -1).takeIf { it >= 0 } else null
-        val ball = ballFromAwayGoal(awayHasBall, yte, spotText, game.away.abbr, game.home.abbr) ?: return null
+        val rawSpot = src.str("possessionText").ifEmpty { src.str("text") }
+        val ball = ballFromAwayGoal(awayHasBall, yte, rawSpot, game.away.abbr, game.home.abbr) ?: return null
+        val spotText = rawSpot.ifEmpty { spotName(ball, game.away.abbr, game.home.abbr) }
+        // The drive line only belongs to the team with the ball; after a change of possession
+        // the newest drive is still the other team's finished one.
+        val driveTeam = drive.obj("team")?.str("id").orEmpty()
         return FieldSpot(
             offenseId = offenseId,
             ball = ball,
             down = src.optInt("down", 0),
             distance = src.optInt("distance", 0),
             spotText = spotText,
-            drive = drive.str("description"),
+            drive = if (driveTeam == offenseId) drive.str("description") else "",
         )
     }
 }
@@ -137,7 +150,7 @@ fun FieldCard(g: Game, spot: FieldSpot, awayHex: String, homeHex: String, modifi
             Spacer(Modifier.weight(1f))
             if (spot.drive.isNotBlank()) {
                 Text(
-                    spot.drive,
+                    "Drive: ${spot.drive}",
                     style = MaterialTheme.typography.bodySmall,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
