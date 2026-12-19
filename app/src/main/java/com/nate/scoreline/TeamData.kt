@@ -130,8 +130,19 @@ object TeamApi {
     private const val COMMON = "https://site.web.api.espn.com/apis/common/v3/sports"
 
     suspend fun info(league: League, id: String) = parseInfo(Net.getJson("$SITE/${league.path}/teams/$id"))
-    suspend fun schedule(league: League, id: String) =
-        parseSchedule(Net.getJson("$SITE/${league.path}/teams/$id/schedule"), league)
+    /**
+     * The whole season. ESPN's schedule feed only returns the current part of the season
+     * (once the postseason starts, just the playoff games), so regular season (2) and
+     * postseason (3) are fetched together and merged.
+     */
+    suspend fun schedule(league: League, id: String): List<Game> = supervisorScope {
+        val parts = listOf("", "?seasontype=2", "?seasontype=3").map { q ->
+            async { runCatching { parseSchedule(Net.getJson("$SITE/${league.path}/teams/$id/schedule$q"), league) } }
+        }.awaitAll()
+        val games = parts.mapNotNull { it.getOrNull() }.flatten()
+        if (games.isEmpty()) parts.firstNotNullOfOrNull { it.exceptionOrNull() }?.let { throw it }
+        games.distinctBy { it.id }.sortedBy { it.date }
+    }
     suspend fun roster(league: League, id: String) = parseRoster(Net.getJson("$SITE/${league.path}/teams/$id/roster"))
     suspend fun totals(league: League, id: String) = parseTotals(Net.getJson("$SITE/${league.path}/teams/$id/statistics"))
 
