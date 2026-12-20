@@ -86,6 +86,7 @@ fun TabContent(id: Int, modifier: Modifier, open: (Route) -> Unit) {
         TAB_GOLF -> GolfScreen(modifier, open)
         3 -> StandingsScreen(modifier, open)
         TAB_NHL -> NhlScreen(modifier, open)
+        TAB_CFP -> BracketScreen(modifier, open)
         else -> SettingsScreen(modifier, open)
     }
 }

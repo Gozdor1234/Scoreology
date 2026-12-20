@@ -43,7 +43,7 @@ class Favorites private constructor(context: Context) {
         private set
     /**
      * Tabs shown on the bottom bar, in order (ids index [navTabs]: 0 Scores, 1 F1, 2 Golf,
-     * 3 Standings, 4 Settings, 5 NHL). Tabs left out are hidden but still reachable from Settings.
+     * 3 Standings, 4 Settings, 5 NHL, 6 CFP bracket). Tabs left out are hidden but still reachable from Settings.
      * Settings itself is always shown, so the bar can always be changed back.
      */
     var navOrder by mutableStateOf(readNavTabs())
@@ -125,15 +125,26 @@ class Favorites private constructor(context: Context) {
         return if (TAB_SETTINGS_ID in ids && ids.size >= 2) ids else null
     }
 
+    /** The CFP bracket tab is added to an existing bar once, just before Settings; removing it later sticks. */
+    private fun withCfpOnce(ids: List<Int>): List<Int> {
+        if (prefs.getBoolean(KEY_NAV_CFP_ADDED, false)) return ids
+        val next = if (TAB_CFP_ID in ids) ids else ids.toMutableList().apply {
+            val s = indexOf(TAB_SETTINGS_ID)
+            add(if (s >= 0) s else size, TAB_CFP_ID)
+        }
+        prefs.edit().putString(KEY_NAV_TABS, next.joinToString(",")).putBoolean(KEY_NAV_CFP_ADDED, true).apply()
+        return next
+    }
+
     private fun readNavTabs(): List<Int> {
         prefs.getString(KEY_NAV_TABS, null)?.let { raw ->
-            cleanNav(raw.split(',').mapNotNull { it.trim().toIntOrNull() })?.let { return it }
+            cleanNav(raw.split(',').mapNotNull { it.trim().toIntOrNull() })?.let { return withCfpOnce(it) }
         }
         // First run with NHL: keep the old order, with NHL in Golf's spot (Golf stays in the app, just off the bar).
         val old = parseOrder(prefs.getString(KEY_NAV_ORDER, null), 5)
         val migrated = old.map { if (it == 2) 5 else it }
         prefs.edit().putString(KEY_NAV_TABS, migrated.joinToString(",")).apply()
-        return migrated
+        return withCfpOnce(migrated)
     }
     fun updateCfbView(view: String) { cfbView = view; prefs.edit().putString(KEY_CFB_VIEW, view).apply() }
     /** Pins the group, or unpins it if it's already pinned. One pin per league. */
@@ -200,7 +211,9 @@ class Favorites private constructor(context: Context) {
         private const val KEY_TAB_ORDER = "game_tab_order"
         private const val KEY_NAV_ORDER = "nav_order"
         private const val KEY_NAV_TABS = "nav_tabs"
-        private const val NAV_TAB_COUNT = 6
+        private const val NAV_TAB_COUNT = 7
+        private const val KEY_NAV_CFP_ADDED = "nav_cfp_added"
+        private const val TAB_CFP_ID = 6
         private const val TAB_SETTINGS_ID = 4
         private const val KEY_CFB_VIEW = "cfb_view"
         private const val KEY_PIN_NFL = "pin_nfl"
